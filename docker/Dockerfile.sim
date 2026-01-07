@@ -1,0 +1,14 @@
+FROM nvcr.io/nvidia/isaac-sim:4.5.0
+
+# Install python deps into Kit python
+RUN --mount=type=cache,target=/root/.cache/pip \
+    bash -lc 'PYSH=$( [ -x /isaac-sim/python.sh ] && echo /isaac-sim/python.sh || echo /isaac-sim/kit/python.sh ); \
+              "$PYSH" -m pip install --no-cache-dir pyzmq==25.1.2 Pillow==10.4.0 numpy==1.26.4'
+
+WORKDIR /workspace
+COPY sim_server/ ./sim_server/
+
+CMD ["/bin/bash","-lc", "PYSH=$( [ -x /isaac-sim/python.sh ] && echo /isaac-sim/python.sh || echo /isaac-sim/kit/python.sh ); \
+export OUTPUT_DIR=/out/${RUN_ID:-dev_run}; \
+\"$PYSH\" -u /workspace/sim_server/server.py"]
+

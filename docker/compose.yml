@@ -1,0 +1,80 @@
+services:
+  sim:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.sim
+    image: isaac-forklift-cctv:local
+
+    network_mode: host
+    shm_size: "8gb"
+    init: true
+
+    # CDI GPU attach (this server)
+    devices:
+      - source: nvidia.com/gpu=all
+        target: nvidia.com/gpu=all
+        permissions: rwm
+
+    security_opt:
+      - seccomp=unconfined
+    cap_add:
+      - SYS_PTRACE
+    ulimits:
+      memlock: -1
+      stack: 67108864
+
+    environment:
+      ACCEPT_EULA: "Y"
+      PRIVACY_CONSENT: "Y"
+      OMNI_ENV_PRIVACY_CONSENT: "Y"
+
+      # headless / no X11
+      DISPLAY: ""
+      OMNI_KIT_DISABLE_X11: "1"
+      __GLX_VENDOR_LIBRARY_NAME: "nvidia"
+
+      # keep these explicit (avoid NVIDIA_VISIBLE_DEVICES=void surprises)
+      NVIDIA_DRIVER_CAPABILITIES: "all"
+      NVIDIA_VISIBLE_DEVICES: "all"
+
+      RUN_ID: "dev_run"
+      OUTPUT_DIR: "/out/dev_run"
+      RENDERER: "RayTracedLighting"
+      PHYS_HZ: "60"
+      STREAM_FPS: "5"
+      JPEG_QUALITY: "80"
+      ZMQ_PUB: "tcp://0.0.0.0:5556"
+      ZMQ_REP: "tcp://0.0.0.0:5557"
+
+    volumes:
+      # your repo
+      - type: bind
+        source: /home/jaihyun/isaac_forklift_cctv
+        target: /workspace
+        read_only: false
+
+      # outputs
+      - type: volume
+        source: isaac_out
+        target: /out
+
+      # NixOS NVIDIA driver tree (libcuda.so.1, Vulkan ICD, EGL vendor)
+      - type: bind
+        source: /run/opengl-driver
+        target: /host/driver
+        read_only: true
+
+      - type: bind
+        source: /run/opengl-driver/share/glvnd/egl_vendor.d
+        target: /usr/share/glvnd/egl_vendor.d
+        read_only: true
+
+      - type: bind
+        source: /run/opengl-driver/share/vulkan/icd.d
+        target: /etc/vulkan/icd.d
+        read_only: true
+
+    entrypoint: ["/bin/bash", "/workspace/docker/entrypoint_sim.sh"]
+
+volumes:
+  isaac_out: {}
